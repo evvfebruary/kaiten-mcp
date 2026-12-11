@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from contextvars import ContextVar
 from typing import Any, Protocol
 
@@ -55,20 +56,45 @@ def _token_from_authorization_header(value: str | None) -> str | None:
     return token.strip()
 
 
-def _token_from_context(ctx: AuthContext | Any | None) -> str | None:
+def _extract_headers(ctx: AuthContext | Any | None) -> _HasHeaders | Mapping[str, str] | None:
     if ctx is None:
         return None
+    try:
+        headers = getattr(ctx, "headers", None)
+    except (AttributeError, LookupError, ValueError):
+        headers = None
+    if headers is not None:
+        return headers
+
     try:
         request = ctx.request_context.request
     except (AttributeError, LookupError, ValueError):
         return None
     if request is None:
         return None
-    headers = getattr(request, "headers", None)
+    return getattr(request, "headers", None)
+
+
+def _token_from_context(ctx: AuthContext | Any | None) -> str | None:
+    headers = _extract_headers(ctx)
     if headers is None:
         return None
     auth_header = headers.get("authorization") or headers.get("Authorization")
     return _token_from_authorization_header(auth_header)
+
+
+def _has_http_request(ctx: AuthContext | Any | None) -> bool:
+    if ctx is None:
+        return False
+    try:
+        if getattr(ctx, "headers", None) is not None:
+            return True
+    except (AttributeError, LookupError, ValueError):
+        pass
+    try:
+        return ctx.request_context.request is not None
+    except (AttributeError, LookupError, ValueError):
+        return False
 
 
 def resolve_token(ctx: AuthContext | Any | None = None) -> str:
@@ -87,11 +113,7 @@ def resolve_token(ctx: AuthContext | Any | None = None) -> str:
     if header_token:
         return header_token
 
-    try:
-        request = ctx.request_context.request if ctx is not None else None
-    except (AttributeError, LookupError, ValueError):
-        request = None
-    if request is not None:
+    if _has_http_request(ctx):
         raise AuthError("Missing Kaiten API token: HTTP requires Authorization: Bearer <token>.")
 
     env_token = os.environ.get(_TOKEN_ENV, "").strip()

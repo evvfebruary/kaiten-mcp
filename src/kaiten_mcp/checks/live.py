@@ -8,6 +8,7 @@ import hashlib
 import os
 import tempfile
 import uuid
+from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,9 @@ from kaiten_mcp.api.client import KaitenClient
 from kaiten_mcp.checks.registry import CONTRACTS
 from kaiten_mcp.config import get_settings
 from kaiten_mcp.server import create_server
+
+OFFLINE_ONLY = frozenset({"add_task_member", "set_task_responsible", "remove_task_member"})
+type CallTool = Callable[..., Awaitable[dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -74,9 +78,48 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+async def _check_checklist(call: CallTool, card_id: int) -> None:
+    checklist = await call("create_checklist", card_id=card_id, name="Review")
+    target = {"card_id": card_id, "checklist_id": checklist["id"]}
+    added = await call("add_checklist_item", **target, text="Verify")
+    item_id = added["item"]["id"]
+    await call("update_checklist_item", **target, item_id=item_id, checked=True)
+    details = await call("get_checklist", **target)
+    require(
+        any(x["id"] == item_id and x["checked"] for x in details["items"]),
+        "Checklist item was not checked",
+    )
+    card = await call("get_task", card_id=card_id, include_checklists=True)
+    require(any(x["id"] == checklist["id"] for x in card["checklists"]), "Checklist missing")
+    await call("remove_checklist_item", **target, item_id=item_id)
+    details = await call("get_checklist", **target)
+    require(all(x["id"] != item_id for x in details["items"]), "Item still present")
+    await call("remove_checklist", **target)
+    card = await call("get_task", card_id=card_id, include_checklists=True)
+    require(all(x["id"] != checklist["id"] for x in card["checklists"]), "Checklist still present")
+
+
+async def _check_blocker(call: CallTool, card_id: int) -> None:
+    blocker = await call("add_task_blocker", card_id=card_id, reason="Temporary live check")
+    blocker_id = blocker["id"]
+    active = await call("list_task_blockers", card_id=card_id)
+    require(
+        any(x["id"] == blocker_id and not x.get("released") for x in active["items"]),
+        "Blocker missing",
+    )
+    await call("remove_task_blocker", card_id=card_id, blocker_id=blocker_id)
+    after = await call("list_task_blockers", card_id=card_id)
+    require(
+        all(x["id"] != blocker_id or x.get("released") for x in after["items"]),
+        "Blocker still active",
+    )
+
+
 async def run_live(config: LiveConfig) -> dict[str, Any]:
     run_id = uuid.uuid4().hex
     rows = {name: {"name": name, "status": "skipped"} for name in sorted(CONTRACTS)}
+    for name in OFFLINE_ONLY:
+        rows[name]["status"] = "offline_only"
     cleanup: dict[str, Any] = {"status": "skipped"}
     card_id: int | None = None
     failed = False
@@ -87,6 +130,7 @@ async def run_live(config: LiveConfig) -> dict[str, Any]:
             async def call(tool_name: str, **arguments: Any) -> dict[str, Any]:
                 nonlocal stage
                 stage = tool_name
+                require(tool_name not in OFFLINE_ONLY, "Membership writes are offline only")
                 await asyncio.sleep(0.1)  # Bound the test's request rate.
                 result = await mcp.call_tool(tool_name, arguments)
                 require(not result.is_error, f"Tool {tool_name} failed")
@@ -119,6 +163,12 @@ async def run_live(config: LiveConfig) -> dict[str, Any]:
                     ),
                     "Existing test tag missing or not on first page",
                 )
+                structure = await call("get_board_structure", board_id=config.board_id)
+                require(structure["id"] == config.board_id, "Unexpected board")
+                await call("list_card_types")
+                user = await call("get_current_user")
+                users = await call("list_users", ids=str(user["id"]))
+                require(any(x["id"] == user["id"] for x in users["items"]), "Test user missing")
                 title = "mcp-check-" + run_id
                 created = await call(
                     "create_task",
@@ -126,6 +176,11 @@ async def run_live(config: LiveConfig) -> dict[str, Any]:
                     board_id=config.board_id,
                     column_id=config.column_id,
                     lane_id=config.lane_id,
+                )
+                require(
+                    created["title"] == title
+                    and created["location"]["board_id"] == config.board_id,
+                    "Unconfirmed test card identity",
                 )
                 card_id = created["id"]
                 read = await call("get_task", card_id=card_id)
@@ -161,6 +216,9 @@ async def run_live(config: LiveConfig) -> dict[str, Any]:
                 await call("remove_tag_from_task", card_id=card_id, tag_id=config.tag_id)
                 tags = await call("get_task_tags", card_id=card_id)
                 require(all(x["id"] != config.tag_id for x in tags["items"]), "Tag was not removed")
+                await call("list_task_members", card_id=card_id)
+                await _check_checklist(call, card_id)
+                await _check_blocker(call, card_id)
             except Exception as exc:
                 failed = True
                 rows[stage] = {"name": stage, "status": "failed", "error_type": type(exc).__name__}
@@ -174,7 +232,9 @@ async def run_live(config: LiveConfig) -> dict[str, Any]:
                     except Exception as exc:
                         failed = True
                         cleanup["error_type"] = type(exc).__name__
-    failed = failed or any(row["status"] != "passed" for row in rows.values())
+    failed = failed or any(
+        rows[name]["status"] != "passed" for name in CONTRACTS.keys() - OFFLINE_ONLY
+    )
     return {
         "status": "failed" if failed else "passed",
         "run_id": run_id,

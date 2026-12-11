@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -183,12 +184,12 @@ def _summarize_sequence(items: list[Any], *, max_items: int) -> dict[str, Any]:
             preview.append(
                 {
                     key: item.get(key)
-                    for key in ("id", "title", "name", "board_id", "column_id", "state", "url")
+                    for key in ("id", "board_id", "column_id", "state")
                     if key in item
                 }
             )
         else:
-            preview.append(redact(item))
+            preview.append(type(item).__name__)
     return {
         "item_count": len(items),
         "preview": preview,
@@ -199,5 +200,4 @@ def token_fingerprint(token: str) -> str:
     """Non-reversible short marker so multi-user logs can be correlated."""
     if not token:
         return "missing"
-    suffix = token[-4:] if len(token) >= 4 else "****"
-    return f"len={len(token)}:…{suffix}"
+    return hashlib.sha256(token.encode()).hexdigest()[:12]

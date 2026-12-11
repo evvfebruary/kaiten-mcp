@@ -3,20 +3,33 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncGenerator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Literal
 
-from mcp.server import MCPServer
-from mcp.types import Tool, ToolAnnotations
+from mcp.server import CacheHint, MCPServer
+from mcp.server.caching import CacheableMethod
+from mcp.types import Tool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from kaiten_mcp import __version__
-from kaiten_mcp.checks.registry import READ_TOOLS
+from kaiten_mcp.api.client import create_http_client
 from kaiten_mcp.config import Settings, get_settings
 from kaiten_mcp.logging_utils import configure_logging, get_logger, log_event
 from kaiten_mcp.tools import register_all
+from kaiten_mcp.tools._common import ServerLifespanState
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+_PUBLIC_CACHE_HINT = CacheHint(ttl_ms=300_000, scope="public")
+_DISCOVERY_CACHE_HINTS: dict[CacheableMethod, CacheHint] = {
+    "server/discover": _PUBLIC_CACHE_HINT,
+    "tools/list": _PUBLIC_CACHE_HINT,
+    "prompts/list": _PUBLIC_CACHE_HINT,
+    "resources/list": _PUBLIC_CACHE_HINT,
+    "resources/templates/list": _PUBLIC_CACHE_HINT,
+}
 
 
 def _log_level(value: str) -> LogLevel:
@@ -31,36 +44,49 @@ def _log_level(value: str) -> LogLevel:
     return allowed.get(normalized, "INFO")
 
 
-class KaitenServer(MCPServer):
-    """Stable tool catalog with explicit operation annotations."""
+def _build_lifespan(
+    cfg: Settings,
+) -> Callable[[MCPServer[ServerLifespanState]], AbstractAsyncContextManager[ServerLifespanState]]:
+    @asynccontextmanager
+    async def _lifespan(
+        _server: MCPServer[ServerLifespanState],
+    ) -> AsyncGenerator[ServerLifespanState]:
+        async with create_http_client(cfg) as http_client:
+            yield ServerLifespanState(http_client=http_client, settings=cfg)
+
+    return _lifespan
+
+
+class KaitenServer(MCPServer[ServerLifespanState]):
+    """Stable tool catalog sorted deterministically by tool name."""
 
     async def list_tools(self) -> list[Tool]:
         tools = await super().list_tools()
-        for tool in tools:
-            read_only = tool.name in READ_TOOLS
-            tool.annotations = ToolAnnotations(
-                read_only_hint=read_only,
-                destructive_hint=tool.name in {"update_task", "move_task", "remove_tag_from_task"},
-                idempotent_hint=read_only or tool.name == "remove_tag_from_task",
-                open_world_hint=True,
-            )
         return sorted(tools, key=lambda tool: tool.name)
 
 
-def create_server(settings: Settings | None = None) -> MCPServer:
+def create_server(settings: Settings | None = None) -> KaitenServer:
     cfg = settings or get_settings()
     configure_logging(level=cfg.log_level, fmt=cfg.log_format)
     logger = get_logger("server")
     origin = cfg.company_origin.removeprefix("https://").removeprefix("http://")
     mcp = KaitenServer(
         name="kaiten-mcp",
+        title="Kaiten",
+        description=(
+            "Compact Kaiten spaces, boards, tasks, checklists, "
+            "members, blockers, comments, and tags."
+        ),
         instructions=(
             f"Kaiten task MCP for {origin}. "
             "Discover spaces/boards/columns/lanes first, then create/update/move tasks. "
             "Responses are compact by default; request descriptions explicitly."
         ),
+        website_url="https://github.com/evvfebruary/kaiten-mcp",
         version=__version__,
         log_level=_log_level(cfg.log_level),
+        lifespan=_build_lifespan(cfg),
+        cache_hints=_DISCOVERY_CACHE_HINTS,
     )
     register_all(mcp)
     log_event(
@@ -82,10 +108,10 @@ def create_server(settings: Settings | None = None) -> MCPServer:
 
 # Lazy module-level server for `mcp run` style launches.
 # Avoids requiring instance env vars at import time (e.g. during test collection).
-_mcp: MCPServer | None = None
+_mcp: KaitenServer | None = None
 
 
-def __getattr__(name: str) -> MCPServer:
+def __getattr__(name: str) -> KaitenServer:
     global _mcp
     if name == "mcp":
         if _mcp is None:

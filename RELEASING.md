@@ -49,8 +49,11 @@ The Registry manifest uses the GitHub-owned namespace
 `io.github.evvfebruary/kaiten-mcp`. The workflow authenticates with
 `mcp-publisher login github-oidc`; no Registry secret is required.
 
-The Registry validates the public PyPI package before accepting `server.json`.
-The hidden `mcp-name` marker in `README.md` proves package ownership.
+The Registry job waits for both PyPI and GHCR. Keep the `mcp-name` marker in
+`README.md` and the `io.modelcontextprotocol.server.name` label on the Docker
+image aligned with the Registry namespace. The PyPI entry launches stdio.
+The OCI entry binds HTTP to loopback and requests a secret Authorization header
+from each client.
 
 ## Create a release
 
@@ -62,18 +65,27 @@ The hidden `mcp-name` marker in `README.md` proves package ownership.
    uv lock
    ```
 
-3. Set both `version` fields in `server.json` to the same value.
-4. Validate the release locally:
+3. Set `__version__` in `src/kaiten_mcp/__init__.py`, both `version` fields in
+   `server.json` and the OCI identifier tag to that version. For example, use
+   `ghcr.io/evvfebruary/kaiten-mcp:0.2.0`.
+4. Validate the release locally with the same `mcp-publisher` version and
+   checksum pinned in the CI and release workflows. Use a clean `dist/` directory.
 
    ```bash
-   python scripts/check_release_metadata.py
+   python scripts/check_release_metadata.py --tag v0.2.0
+   mcp-publisher validate server.json
    uv sync --locked --group dev
    uv run ruff check .
    uv run ruff format --check .
    uv run ty check
-   uv run pytest -m "not live"
+   uv run kaiten-mcp-check offline
+   uv run kaiten-mcp-check docs
    uv run kaiten-mcp-benchmark --check
    uv build
+   uv run --isolated --no-project --with dist/*.whl kaiten-mcp --help
+   uv run --isolated --no-project --with dist/*.tar.gz kaiten-mcp --help
+   docker build --build-arg VERSION=0.2.0 -t kaiten-mcp:check .
+   docker run --rm kaiten-mcp:check kaiten-mcp --help
    ```
 
 5. Merge the version change after CI passes.

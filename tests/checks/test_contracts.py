@@ -69,3 +69,61 @@ async def test_invalid_arguments_do_not_call_kaiten(api_token):
         result = await client.call_tool("create_task", {"board_id": "invalid"})
     assert result.is_error
     assert not respx.calls
+
+
+@pytest.mark.parametrize(
+    "name,arguments",
+    [
+        ("get_task", {"card_id": 11, "description_max_chars": 0}),
+        ("get_task", {"card_id": 11, "description_offset": -1}),
+        ("create_checklist", {"card_id": 11, "name": "  "}),
+        ("create_checklist", {"card_id": 11, "name": "x" * 1025}),
+        ("add_checklist_item", {"card_id": 11, "checklist_id": 12, "text": "x", "sort_order": 0}),
+        ("update_checklist_item", {"card_id": 11, "checklist_id": 12, "item_id": 13}),
+        ("add_task_blocker", {"card_id": 11, "reason": "  "}),
+        ("add_task_blocker", {"card_id": 11, "reason": "x" * 4097}),
+        ("set_task_responsible", {"card_id": 11, "user_id": 0}),
+        ("list_users", {"ids": "7,abc"}),
+    ],
+)
+@respx.mock
+async def test_invalid_tool_fields_fail_before_request(name, arguments, api_token):
+    respx.route().respond(400)
+    async with Client(create_server()) as client:
+        assert (await client.call_tool(name, arguments)).is_error
+    assert not respx.calls
+
+
+@pytest.mark.parametrize(
+    "name,key,expected",
+    [
+        ("remove_task_member", "removed_user_id", 7),
+        ("remove_checklist", "removed_checklist_id", 12),
+        ("remove_checklist_item", "removed_item_id", 13),
+        ("remove_task_blocker", "removed_blocker_id", 14),
+    ],
+)
+@respx.mock
+async def test_empty_delete_response_returns_requested_id(name, key, expected, api_token):
+    contract = CONTRACTS[name]
+    respx.delete("https://test-tenant.kaiten.ru/api/v1" + contract.path).respond(204)
+    async with Client(create_server()) as client:
+        result = await client.call_tool(name, contract.arguments)
+    assert result.structured_content == {
+        "card_id": 11,
+        key: expected,
+        **({"checklist_id": 12} if name == "remove_checklist_item" else {}),
+    }
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{}, {"card_id": 11, "user_id": 7, "type": 1}, {"card_id": 11, "user_id": 9, "type": 2}],
+)
+@respx.mock
+async def test_assignment_requires_confirmed_role(response, api_token):
+    contract = CONTRACTS["set_task_responsible"]
+    respx.patch("https://test-tenant.kaiten.ru/api/v1" + contract.path).respond(200, json=response)
+    async with Client(create_server()) as client:
+        result = await client.call_tool("set_task_responsible", contract.arguments)
+    assert result.is_error

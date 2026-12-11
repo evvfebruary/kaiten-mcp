@@ -13,25 +13,42 @@ from kaiten_mcp.server import create_server
 async def test_server_registers_expected_tools() -> None:
     server = create_server()
     tools = await server.list_tools()
-    names = sorted(tool.name for tool in tools)
+    names = [tool.name for tool in tools]
     expected = {
+        "add_checklist_item",
         "add_comment",
         "add_tag_to_task",
+        "add_task_blocker",
+        "add_task_member",
+        "create_checklist",
         "create_task",
+        "get_board_structure",
+        "get_checklist",
+        "get_current_user",
         "get_task",
         "get_task_tags",
         "list_boards",
+        "list_card_types",
         "list_columns",
         "list_comments",
         "list_lanes",
         "list_spaces",
         "list_tags",
+        "list_task_blockers",
+        "list_task_members",
         "list_tasks",
+        "list_users",
         "move_task",
+        "remove_checklist",
+        "remove_checklist_item",
         "remove_tag_from_task",
+        "remove_task_blocker",
+        "remove_task_member",
+        "set_task_responsible",
+        "update_checklist_item",
         "update_task",
     }
-    assert expected.issubset(set(names))
+    assert names == sorted(expected)
     # Keep schemas concise: tool descriptions should stay short.
     assert all(len(tool.description or "") < 200 for tool in tools)
 

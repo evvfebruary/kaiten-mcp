@@ -23,10 +23,15 @@ def fake_kaiten():
     received = []
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
         def do_GET(self):
-            received.append(self.headers.get("Authorization"))
+            received.append(
+                (self.headers.get("Authorization"), self.headers.get("Cookie"), self.client_address)
+            )
             body = json.dumps([{"id": 1, "title": "Transport"}]).encode()
             self.send_response(200)
+            self.send_header("Set-Cookie", "session=private; Path=/")
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -60,7 +65,7 @@ async def test_stdio_process(fake_kaiten, mode):
         if mode == "legacy":
             assert client.session.initialize_result is not None
             assert client.session.initialize_result.protocol_version == "2025-11-25"
-    assert received == ["Bearer stdio-user"]
+    assert [(token, cookie) for token, cookie, _ in received] == [("Bearer stdio-user", None)]
 
 
 @pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
@@ -70,6 +75,7 @@ async def test_http_process_isolates_tokens(fake_kaiten, mode):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = {**os.environ, "KAITEN_BASE_URL": base, "KAITEN_API_TOKEN": "must-not-fallback"}
+    env.update(KAITEN_ALLOWED_HOSTS="127.0.0.1:*", KAITEN_ALLOWED_ORIGINS="https://app.example.org")
     process = subprocess.Popen(
         [sys.executable, "-m", "kaiten_mcp", "--transport", "streamable-http", "--port", str(port)],
         env=env,
@@ -89,8 +95,16 @@ async def test_http_process_isolates_tokens(fake_kaiten, mode):
                     pass
                 await asyncio.sleep(0.05)
 
+            for headers, status in [
+                ({"Host": "invalid.example.org"}, 421),
+                ({"Origin": "https://invalid.example.org"}, 403),
+            ]:
+                response = await http.post(origin + "/mcp", headers=headers, json={})
+                assert response.status_code == status
+
         async def call(token):
             headers = {"Authorization": "Bearer " + token} if token else {}
+            headers["Origin"] = "https://app.example.org"
             async with httpx2.AsyncClient(headers=headers) as http:
                 transport = streamable_http_client(origin + "/mcp", http_client=http)
                 async with Client(transport, mode=mode, read_timeout_seconds=10) as client:
@@ -99,8 +113,16 @@ async def test_http_process_isolates_tokens(fake_kaiten, mode):
 
         a, b = await asyncio.gather(call("user-a"), call("user-b"))
         assert not a.is_error and not b.is_error
+        # Exercise an existing upstream connection after both concurrent calls.
+        assert not (await call("user-c")).is_error
         assert (await call(None)).is_error
-        assert sorted(received) == ["Bearer user-a", "Bearer user-b"]
+        assert sorted(token for token, _, _ in received) == [
+            "Bearer user-a",
+            "Bearer user-b",
+            "Bearer user-c",
+        ]
+        assert all(cookie is None for _, cookie, _ in received)
+        assert received[-1][2] in {address for _, _, address in received[:-1]}
     finally:
         process.terminate()
         try:

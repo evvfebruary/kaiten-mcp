@@ -9,8 +9,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MCP_PUBLISHER_VERSION: "1.8.0"
-  MCP_PUBLISHER_LINUX_AMD64_SHA256: "1370446bbe74d562608e8005a6ccce02d146a661fbd78674e11cc70b9618d6cf"
+  MCP_PUBLISHER_VERSION: "1.8.26"
+  MCP_PUBLISHER_LINUX_AMD64_SHA256: "0236fbded8db89b856ac1497158895350e29343e57d6106647ee30cd570af2e6"
   REGISTRY: ghcr.io
   IMAGE_NAME: evvfebruary/kaiten-mcp
 
@@ -162,7 +162,7 @@ jobs:
 
   mcp-registry:
     name: Publish MCP Registry
-    needs: [validate, pypi]
+    needs: [validate, pypi, container]
     runs-on: ubuntu-latest
     permissions:
       contents: read

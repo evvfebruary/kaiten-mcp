@@ -4,7 +4,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from kaiten_mcp.api.models import Card, Comment, Tag
+from kaiten_mcp.api.models import (
+    Blocker,
+    Board,
+    Card,
+    CardType,
+    Checklist,
+    ChecklistItem,
+    Column,
+    Comment,
+    Lane,
+    Tag,
+    User,
+)
 from kaiten_mcp.config import Settings, get_settings
 
 
@@ -30,6 +42,119 @@ def _named(value: Any) -> str | None:
     return None
 
 
+def _omit_none(payload: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in payload.items() if value is not None}
+
+
+def summarize_column(column: Column, *, board_id: int | None = None) -> dict[str, Any]:
+    return {
+        "id": column.id,
+        "title": column.title,
+        "board_id": column.board_id if column.board_id is not None else board_id,
+        "type": column.type,
+        "sort_order": column.sort_order,
+        "parent_column_id": column.column_id,
+    }
+
+
+def summarize_lane(lane: Lane, *, board_id: int | None = None) -> dict[str, Any]:
+    return {
+        "id": lane.id,
+        "title": lane.title,
+        "board_id": lane.board_id if lane.board_id is not None else board_id,
+        "sort_order": lane.sort_order,
+        "condition": lane.condition,
+    }
+
+
+def summarize_board_structure(board: Board) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "id": board.id,
+        "title": board.title,
+        "space_id": board.space_id,
+        "default_card_type_id": board.default_card_type_id,
+        "columns": [summarize_column(col, board_id=board.id) for col in board.columns],
+        "lanes": [summarize_lane(lane, board_id=board.id) for lane in board.lanes],
+    }
+    return _omit_none(payload)
+
+
+def summarize_card_type(card_type: CardType) -> dict[str, Any]:
+    return _omit_none(
+        {
+            "id": card_type.id,
+            "name": card_type.name,
+            "letter": card_type.letter,
+            "color": card_type.color,
+            "archived": card_type.archived,
+        }
+    )
+
+
+def summarize_user(user: User) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "id": user.id,
+        "full_name": user.full_name,
+    }
+    if user.username is not None:
+        payload["username"] = user.username
+    if user.email is not None:
+        payload["email"] = user.email
+    return payload
+
+
+def summarize_member(user: User) -> dict[str, Any]:
+    payload = summarize_user(user)
+    if user.type is not None:
+        payload["type"] = user.type
+    return payload
+
+
+def summarize_checklist_item(item: ChecklistItem) -> dict[str, Any]:
+    return _omit_none(
+        {
+            "id": item.id,
+            "text": item.text,
+            "checked": item.checked,
+            "sort_order": item.sort_order,
+            "due_date": item.due_date,
+            "responsible_id": item.responsible_id,
+        }
+    )
+
+
+def summarize_checklist_summary(checklist: Checklist) -> dict[str, Any]:
+    active_items = [item for item in checklist.items if not item.deleted]
+    return {
+        "id": checklist.id,
+        "name": checklist.name,
+        "items_total": len(active_items),
+        "items_checked": sum(1 for item in active_items if item.checked),
+        "items": [summarize_checklist_item(item) for item in active_items],
+    }
+
+
+def summarize_checklist(checklist: Checklist, *, card_id: int) -> dict[str, Any]:
+    summary = summarize_checklist_summary(checklist)
+    summary["card_id"] = card_id
+    return summary
+
+
+def summarize_blocker(blocker: Blocker) -> dict[str, Any]:
+    return _omit_none(
+        {
+            "id": blocker.id,
+            "card_id": blocker.card_id,
+            "reason": blocker.reason,
+            "blocker_id": blocker.blocker_id,
+            "blocker_card_id": blocker.blocker_card_id,
+            "blocker_card_title": blocker.blocker_card_title,
+            "released": blocker.released,
+            "created": blocker.created,
+        }
+    )
+
+
 def summarize_card(card: Card, *, settings: Settings | None = None) -> dict[str, Any]:
     cfg = settings or get_settings()
     title, title_truncated = truncate_text(card.title, cfg.max_list_item_title_chars)
@@ -46,6 +171,8 @@ def summarize_card(card: Card, *, settings: Settings | None = None) -> dict[str,
         "owner_id": card.owner_id,
         "url": task_url(card.id, settings=cfg),
     }
+    if card.blocked:
+        payload["blocked"] = True
     board_name = _named(card.board)
     column_name = _named(card.column)
     lane_name = _named(card.lane)
@@ -59,13 +186,16 @@ def summarize_card(card: Card, *, settings: Settings | None = None) -> dict[str,
         payload["tags"] = tags
     if title_truncated:
         payload["truncated"] = True
-    return {key: value for key, value in payload.items() if value is not None}
+    return _omit_none(payload)
 
 
 def detail_card(
     card: Card,
     *,
     include_description: bool = False,
+    description_offset: int = 0,
+    description_max_chars: int | None = None,
+    include_checklists: bool = False,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     cfg = settings or get_settings()
@@ -81,13 +211,22 @@ def detail_card(
             "properties": card.properties or {},
         }
     )
-    if include_description:
-        description, truncated = truncate_text(card.description, cfg.max_description_chars)
-        summary["description"] = description
-        if truncated:
+    if include_description and card.description is not None:
+        offset = max(description_offset, 0)
+        limit = min(description_max_chars or cfg.max_description_chars, cfg.max_description_chars)
+        total = len(card.description)
+        chunk = card.description[offset : offset + limit]
+        summary["description"] = chunk
+        if offset:
+            summary["description_offset"] = offset
+        if offset or len(chunk) < total:
+            summary["description_chars"] = total
+        if offset + len(chunk) < total:
             summary["description_truncated"] = True
-            summary["description_chars"] = len(card.description or "")
-    return {key: value for key, value in summary.items() if value is not None}
+            summary["description_next_offset"] = offset + len(chunk)
+    if include_checklists:
+        summary["checklists"] = [summarize_checklist_summary(cl) for cl in card.checklists]
+    return _omit_none(summary)
 
 
 def mutation_result(

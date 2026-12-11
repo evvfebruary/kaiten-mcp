@@ -8,9 +8,12 @@ from kaiten_mcp.api.client import KaitenClient
 from kaiten_mcp.api.models import Card
 
 
-def _parse_card(payload: Any) -> Card:
+def _parse_card(payload: Any, *, include_checklists: bool = False) -> Card:
     if not isinstance(payload, dict):
         raise TypeError("Expected card object from Kaiten.")
+    # Lists and mutation responses can embed incomplete checklist items.
+    if not include_checklists and "checklists" in payload:
+        payload = {**payload, "checklists": []}
     return Card.model_validate(payload)
 
 
@@ -24,12 +27,13 @@ async def get_card(
     card_id: int,
     *,
     include_description: bool = True,
+    include_checklists: bool = False,
 ) -> Card:
     params: dict[str, Any] = {}
     if include_description:
         params["additional_card_fields"] = "description"
     data = await client.get(f"/cards/{card_id}", params=params or None)
-    return _parse_card(data)
+    return _parse_card(data, include_checklists=include_checklists)
 
 
 async def list_cards(
@@ -44,7 +48,7 @@ async def list_cards(
     if include_description:
         params["additional_card_fields"] = "description"
     raw = await client.get_paginated("/cards", params=params, offset=offset, limit=limit)
-    return [Card.model_validate(item) for item in raw]
+    return [_parse_card(item) for item in raw]
 
 
 async def update_card(client: KaitenClient, card_id: int, payload: dict[str, Any]) -> Card:
