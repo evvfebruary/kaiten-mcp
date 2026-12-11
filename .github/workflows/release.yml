@@ -3,9 +3,15 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Publish only MCP Registry metadata for an existing release (e.g. v0.2.0)
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.event.release.tag_name }}
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 env:
@@ -17,6 +23,7 @@ env:
 jobs:
   validate:
     name: Validate and build
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,10 +41,17 @@ jobs:
       - name: Validate release metadata
         id: metadata
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           python scripts/check_release_metadata.py --tag "$RELEASE_TAG"
           echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Confirm existing release for Registry recovery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = false
 
       - name: Install dependencies
         run: uv sync --locked --group dev
@@ -81,6 +95,7 @@ jobs:
 
   pypi:
     name: Publish PyPI
+    if: github.event_name == 'release'
     needs: validate
     runs-on: ubuntu-latest
     environment: pypi
@@ -106,6 +121,7 @@ jobs:
 
   container:
     name: Publish GHCR
+    if: github.event_name == 'release'
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -162,7 +178,11 @@ jobs:
 
   mcp-registry:
     name: Publish MCP Registry
-    needs: [validate, pypi, container]
+    needs: [validate, pypi]
+    # Manual recovery skips PyPI and GHCR. Never publish after failed validation.
+    if: >-
+      !cancelled() && needs.validate.result == 'success' &&
+      (needs.pypi.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read

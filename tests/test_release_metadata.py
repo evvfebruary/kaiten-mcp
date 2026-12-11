@@ -34,12 +34,12 @@ def test_repo_release_metadata_and_server_json_constraints() -> None:
     manifest = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert len(manifest["description"]) <= 100
     assert manifest["websiteUrl"] == "https://github.com/evvfebruary/kaiten-mcp"
-    packages = {pkg["registryType"]: pkg for pkg in manifest["packages"]}
-    assert set(packages) == {"pypi", "oci"}
-    headers = packages["oci"]["transport"]["headers"]
-    assert any(h["name"] == "Authorization" and h["isSecret"] and h["isRequired"] for h in headers)
-    assert packages["oci"]["runtimeArguments"][0]["value"] == "127.0.0.1:8000:8000"
-    assert packages["oci"]["identifier"] == f"ghcr.io/evvfebruary/kaiten-mcp:{version}"
+    (package,) = manifest["packages"]
+    assert package["registryType"] == "pypi"
+    assert package["runtimeHint"] == "uvx"
+    assert package["transport"] == {"type": "stdio"}
+    token = next(v for v in package["environmentVariables"] if v["name"] == "KAITEN_API_TOKEN")
+    assert token["isRequired"] and token["isSecret"]
 
 
 def test_release_metadata_detects_mismatches(tmp_path: Path) -> None:
@@ -47,11 +47,7 @@ def test_release_metadata_detects_mismatches(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
     manifest = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     manifest["version"] = "1.2.3"
-    for pkg in manifest["packages"]:
-        if pkg["registryType"] == "pypi":
-            pkg["version"] = "1.2.3"
-        elif pkg["registryType"] == "oci":
-            pkg["identifier"] = "ghcr.io/evvfebruary/kaiten-mcp:1.2.3"
+    manifest["packages"][0]["version"] = "1.2.3"
     (tmp_path / "server.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     assert mod.validate(tag="v1.2.3", root=tmp_path) == "1.2.3"
@@ -59,37 +55,39 @@ def test_release_metadata_detects_mismatches(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="does not match"):
         mod.validate(tag="v1.2.4", root=tmp_path)
 
-    bad_oci = deepcopy(manifest)
-    for pkg in bad_oci["packages"]:
-        if pkg["registryType"] == "oci":
-            pkg["identifier"] = "ghcr.io/evvfebruary/kaiten-mcp:1.2.0"
-    (tmp_path / "server.json").write_text(json.dumps(bad_oci), encoding="utf-8")
-    with pytest.raises(ValueError, match=r"server\.json OCI package=1\.2\.0"):
+    with_private_image = deepcopy(manifest)
+    with_private_image["packages"].append(
+        {
+            "registryType": "oci",
+            "identifier": "ghcr.io/evvfebruary/kaiten-mcp:1.2.3",
+            "transport": {"type": "streamable-http"},
+        }
+    )
+    (tmp_path / "server.json").write_text(json.dumps(with_private_image), encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one PyPI package"):
         mod.validate(root=tmp_path)
 
     bad_pypi = deepcopy(manifest)
-    for pkg in bad_pypi["packages"]:
-        if pkg["registryType"] == "pypi":
-            pkg["version"] = "1.2.0"
+    bad_pypi["packages"][0]["version"] = "1.2.0"
     (tmp_path / "server.json").write_text(json.dumps(bad_pypi), encoding="utf-8")
     with pytest.raises(ValueError, match=r"server\.json PyPI package=1\.2\.0"):
         mod.validate(root=tmp_path)
 
 
 @pytest.mark.parametrize(
-    "registry,field,value",
+    "field,value",
     [
-        ("pypi", "identifier", "another-package"),
-        ("pypi", "transport", {"type": "streamable-http"}),
-        ("oci", "transport", {"type": "stdio"}),
+        ("registryType", "oci"),
+        ("identifier", "another-package"),
+        ("transport", {"type": "streamable-http"}),
     ],
 )
-def test_registry_package_identity_and_transport(tmp_path, registry, field, value):
+def test_registry_package_identity_and_transport(tmp_path, field, value):
     mod = _load_release_script()
     manifest = json.loads((ROOT / "server.json").read_text())
-    package = next(p for p in manifest["packages"] if p["registryType"] == registry)
-    package[field] = value
+    manifest["packages"][0][field] = value
     (tmp_path / "pyproject.toml").write_text((ROOT / "pyproject.toml").read_text())
     (tmp_path / "server.json").write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match=field):
+    expected = "exactly one PyPI package" if field == "registryType" else field
+    with pytest.raises(ValueError, match=expected):
         mod.validate(root=tmp_path)

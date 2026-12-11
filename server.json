@@ -42,48 +42,6 @@
           "format": "string"
         }
       ]
-    },
-    {
-      "registryType": "oci",
-      "identifier": "ghcr.io/evvfebruary/kaiten-mcp:0.2.0",
-      "runtimeHint": "docker",
-      "runtimeArguments": [
-        {
-          "type": "named",
-          "name": "-p",
-          "value": "127.0.0.1:8000:8000",
-          "description": "Expose Streamable HTTP port"
-        }
-      ],
-      "transport": {
-        "type": "streamable-http",
-        "url": "http://127.0.0.1:8000/mcp",
-        "headers": [
-          {
-            "name": "Authorization",
-            "description": "Enter Bearer followed by a space and your Kaiten API token.",
-            "isRequired": true,
-            "isSecret": true,
-            "format": "string"
-          }
-        ]
-      },
-      "environmentVariables": [
-        {
-          "name": "KAITEN_WORKSPACE_SLUG",
-          "description": "Kaiten workspace slug. Required unless KAITEN_BASE_URL is set.",
-          "isRequired": false,
-          "isSecret": false,
-          "format": "string"
-        },
-        {
-          "name": "KAITEN_BASE_URL",
-          "description": "Full Kaiten API root for on-prem or custom domains. Required unless KAITEN_WORKSPACE_SLUG is set.",
-          "isRequired": false,
-          "isSecret": false,
-          "format": "string"
-        }
-      ]
     }
   ]
 }

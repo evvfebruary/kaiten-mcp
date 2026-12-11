@@ -4,7 +4,7 @@ Releases are published from GitHub Actions when a GitHub Release with a matching
 `vX.Y.Z` tag is published. The workflow produces:
 
 - wheel and source distribution on PyPI for `uvx kaiten-mcp`;
-- a multi-platform Streamable HTTP image on GHCR;
+- a private multi-platform Streamable HTTP image on GHCR;
 - metadata in the Official MCP Registry.
 
 The release workflow uses short-lived GitHub OIDC credentials. Do not add PyPI
@@ -34,14 +34,8 @@ that identity for a short-lived upload credential.
 The workflow publishes `ghcr.io/evvfebruary/kaiten-mcp` with the repository
 `GITHUB_TOKEN`; no PAT is required.
 
-The repository is private, so after the first image is published:
-
-1. Open the package settings on GitHub.
-2. Confirm the package is linked to this repository.
-3. Change package visibility to **Public**.
-
-Public visibility is required for unauthenticated users to pull marketplace and
-deployment images.
+Keep the GHCR package private. Pulling it requires authentication and package
+read access. Anyone with the source can also build the Docker image locally.
 
 ### Official MCP Registry
 
@@ -49,11 +43,9 @@ The Registry manifest uses the GitHub-owned namespace
 `io.github.evvfebruary/kaiten-mcp`. The workflow authenticates with
 `mcp-publisher login github-oidc`; no Registry secret is required.
 
-The Registry job waits for both PyPI and GHCR. Keep the `mcp-name` marker in
-`README.md` and the `io.modelcontextprotocol.server.name` label on the Docker
-image aligned with the Registry namespace. The PyPI entry launches stdio.
-The OCI entry binds HTTP to loopback and requests a secret Authorization header
-from each client.
+The Registry job waits for PyPI and publishes only the public stdio package.
+Keep the `mcp-name` marker in `README.md` aligned with the Registry namespace.
+The private Docker image is published separately and stays out of `server.json`.
 
 ## Create a release
 
@@ -65,9 +57,8 @@ from each client.
    uv lock
    ```
 
-3. Set `__version__` in `src/kaiten_mcp/__init__.py`, both `version` fields in
-   `server.json` and the OCI identifier tag to that version. For example, use
-   `ghcr.io/evvfebruary/kaiten-mcp:0.2.0`.
+3. Set `__version__` in `src/kaiten_mcp/__init__.py` and both `version` fields
+   in `server.json` to the same value.
 4. Validate the release locally with the same `mcp-publisher` version and
    checksum pinned in the CI and release workflows. Use a clean `dist/` directory.
 
@@ -100,7 +91,7 @@ The workflow rejects a tag that does not match `pyproject.toml` and
 
 ## Verify a release
 
-After the workflow succeeds:
+Verify the CLI and, with authenticated GHCR access, the private image.
 
 ```bash
 uvx --from kaiten-mcp==0.2.0 kaiten-mcp --help
@@ -135,6 +126,17 @@ listing manually where needed, and use the Official MCP Registry as the
 canonical machine-readable release record.
 
 ## Recovery
+
+If a Registry submission failed because the tagged manifest needs a correction,
+merge the fix into `main` while keeping the published version. Run the following
+command with the existing release tag.
+
+```bash
+gh workflow run release.yml --ref main -f tag=v0.2.0
+```
+
+Manual runs validate the manifest, check the GitHub release and PyPI package,
+and publish only the Registry entry. The PyPI and GHCR jobs are skipped.
 
 - Re-run a failed GitHub Actions job rather than creating a second release for
   the same version.
