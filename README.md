@@ -193,17 +193,18 @@ uv run kaiten-mcp --transport streamable-http --host 0.0.0.0 --port 8000
 - Health: `GET /healthz`
 - MCP: `POST /mcp`
 
-Docker:
+Сборка Docker из корня репозитория
 
 ```bash
-docker pull ghcr.io/evvfebruary/kaiten-mcp:latest
+docker build -t kaiten-mcp .
 docker run --rm -p 127.0.0.1:8000:8000 \
   -e KAITEN_ALLOWED_HOSTS=127.0.0.1:8000,localhost:8000 \
   -e KAITEN_WORKSPACE_SLUG=acme \
-  ghcr.io/evvfebruary/kaiten-mcp:latest
+  kaiten-mcp
 ```
 
-Для локальной разработки образ можно собрать командой `docker build -t kaiten-mcp .`.
+Готовый образ `ghcr.io/evvfebruary/kaiten-mcp` приватный. Для загрузки нужны
+авторизация в GHCR и права на чтение пакета.
 
 Каждый клиент передаёт свой токен:
 

@@ -53,6 +53,9 @@ See [Cursor's MCP documentation](https://cursor.com/docs/mcp) for configuration 
 
 ## Remote HTTP
 
+The GHCR image is private. To self-host without package access, build locally
+with `docker build -t kaiten-mcp .` from the repository root.
+
 Each caller sends `Authorization: Bearer <token>` to `/mcp`. The server uses `KAITEN_API_TOKEN` only for stdio. For a deployment behind a TLS proxy, preserve the external Host and set the following values to match your server and browser client.
 
 ```bash

@@ -15,7 +15,6 @@ SEMVER_RE = re.compile(
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
 )
-OCI_IMAGE_PREFIX = "ghcr.io/evvfebruary/kaiten-mcp:"
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -34,7 +33,7 @@ def _project_version(root: Path = ROOT) -> str:
     return version
 
 
-def _registry_versions(root: Path = ROOT) -> tuple[str, str, str]:
+def _registry_versions(root: Path = ROOT) -> tuple[str, str]:
     manifest = _load_json(root / "server.json")
     server_version = manifest.get("version")
     packages = manifest.get("packages")
@@ -43,49 +42,32 @@ def _registry_versions(root: Path = ROOT) -> tuple[str, str, str]:
     if not isinstance(packages, list):
         raise ValueError("server.json packages must be an array")
 
-    pypi_packages = [
-        package
-        for package in packages
-        if isinstance(package, dict) and package.get("registryType") == "pypi"
-    ]
-    if len(pypi_packages) != 1:
-        raise ValueError("server.json must contain exactly one PyPI package")
-    if pypi_packages[0].get("identifier") != "kaiten-mcp":
+    if (
+        len(packages) != 1
+        or not isinstance(packages[0], dict)
+        or packages[0].get("registryType") != "pypi"
+    ):
+        raise ValueError("server.json must contain exactly one PyPI package and no other packages")
+    package = packages[0]
+    if package.get("identifier") != "kaiten-mcp":
         raise ValueError("server.json PyPI package identifier must be kaiten-mcp")
-    package_version = pypi_packages[0].get("version")
+    transport = package.get("transport")
+    if not isinstance(transport, dict) or transport.get("type") != "stdio":
+        raise ValueError("server.json PyPI transport must be stdio")
+    package_version = package.get("version")
     if not isinstance(package_version, str):
         raise ValueError("server.json PyPI package version must be a string")
-
-    oci_packages = [
-        package
-        for package in packages
-        if isinstance(package, dict) and package.get("registryType") == "oci"
-    ]
-    if len(oci_packages) != 1:
-        raise ValueError("server.json must contain exactly one OCI package")
-    for package, expected in ((pypi_packages[0], "stdio"), (oci_packages[0], "streamable-http")):
-        transport = package.get("transport")
-        if not isinstance(transport, dict) or transport.get("type") != expected:
-            raise ValueError(f"server.json {package['registryType']} transport must be {expected}")
-    oci_identifier = oci_packages[0].get("identifier")
-    if not isinstance(oci_identifier, str) or not oci_identifier.startswith(OCI_IMAGE_PREFIX):
-        raise ValueError(f"server.json OCI package identifier must start with {OCI_IMAGE_PREFIX!r}")
-    oci_version = oci_identifier.removeprefix(OCI_IMAGE_PREFIX)
-    if not oci_version:
-        raise ValueError("server.json OCI package identifier must include a version tag")
-
-    return server_version, package_version, oci_version
+    return server_version, package_version
 
 
 def validate(tag: str | None = None, *, root: Path = ROOT) -> str:
     """Return the validated release version."""
     project_version = _project_version(root)
-    server_version, package_version, oci_version = _registry_versions(root)
+    server_version, package_version = _registry_versions(root)
     versions = {
         "pyproject.toml": project_version,
         "server.json": server_version,
         "server.json PyPI package": package_version,
-        "server.json OCI package": oci_version,
     }
 
     if len(set(versions.values())) != 1:
