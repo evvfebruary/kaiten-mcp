@@ -18,7 +18,146 @@ class Contract:
 CARD = {"id": 11, "title": "Contract", "board_id": 2, "column_id": 3, "lane_id": 4}
 TAG = {"id": 8, "name": "mcp-test"}
 COMMENT = {"id": 9, "card_id": 11, "text": "contract"}
+USER = {"id": 7, "full_name": "Test User", "username": "test", "email": "test@example.org"}
+MEMBER = {**USER, "type": 1}
+CHECKLIST = {"id": 12, "card_id": 11, "name": "Review"}
+ITEM = {"id": 13, "checklist_id": 12, "text": "Test", "checked": False}
+BLOCKER = {"id": 14, "card_id": 11, "blocker_id": 7, "reason": "Waiting", "released": False}
 CONTRACTS = {
+    "get_board_structure": Contract(
+        "GET",
+        "/boards/2",
+        "/boards/get-board",
+        {"board_id": 2},
+        {
+            "id": 2,
+            "title": "Test",
+            "default_card_type_id": 5,
+            "columns": [{"id": 3, "title": "Todo"}],
+            "lanes": [{"id": 4, "title": "Team"}],
+        },
+    ),
+    "list_card_types": Contract(
+        "GET",
+        "/card-types",
+        "/card-types/get-list-of-card-types",
+        {"offset": 1, "limit": 2},
+        [{"id": 5, "name": "Task", "letter": "T", "color": 4}],
+        query={"offset": "1", "limit": "2"},
+    ),
+    "get_current_user": Contract("GET", "/users/current", "/users/retrieve-current-user", {}, USER),
+    "list_users": Contract(
+        "GET",
+        "/users",
+        "/users/retrieve-list-of-users",
+        {"ids": "7,8", "query": "Test", "include_inactive": False},
+        [USER],
+        query={
+            "offset": "0",
+            "limit": "20",
+            "ids": "7,8",
+            "query": "Test",
+            "include_inactive": "false",
+        },
+    ),
+    "list_task_members": Contract(
+        "GET",
+        "/cards/11/members",
+        "/card-members/retrieve-list-of-card-members",
+        {"card_id": 11},
+        [MEMBER, {"id": 8, "type": 2}],
+    ),
+    "add_task_member": Contract(
+        "POST",
+        "/cards/11/members",
+        "/card-members/add-member-to-card",
+        {"card_id": 11, "user_id": 7},
+        MEMBER,
+        body={"user_id": 7},
+    ),
+    "set_task_responsible": Contract(
+        "PATCH",
+        "/cards/11/members/7",
+        "/card-members/update-member-role",
+        {"card_id": 11, "user_id": 7},
+        {"card_id": 11, "user_id": 7, "type": 2},
+        body={"type": 2},
+    ),
+    "remove_task_member": Contract(
+        "DELETE",
+        "/cards/11/members/7",
+        "/card-members/remove-member-from-card",
+        {"card_id": 11, "user_id": 7},
+        {"id": 7},
+    ),
+    "get_checklist": Contract(
+        "GET",
+        "/cards/11/checklists/12",
+        "/card-checklists/retrieve-card-checklist",
+        {"card_id": 11, "checklist_id": 12},
+        {**CHECKLIST, "items": [ITEM]},
+    ),
+    "create_checklist": Contract(
+        "POST",
+        "/cards/11/checklists",
+        "/card-checklists/add-checklist-to-card",
+        {"card_id": 11, "name": "Review"},
+        CHECKLIST,
+        body={"name": "Review"},
+    ),
+    "remove_checklist": Contract(
+        "DELETE",
+        "/cards/11/checklists/12",
+        "/card-checklists/remove-checklist-from-card",
+        {"card_id": 11, "checklist_id": 12},
+        {"id": 12},
+    ),
+    "add_checklist_item": Contract(
+        "POST",
+        "/cards/11/checklists/12/items",
+        "/card-checklist-items/add-item-to-checklist",
+        {"card_id": 11, "checklist_id": 12, "text": "Test", "checked": False},
+        ITEM,
+        body={"text": "Test", "checked": False},
+    ),
+    "update_checklist_item": Contract(
+        "PATCH",
+        "/cards/11/checklists/12/items/13",
+        "/card-checklist-items/update-checklist-item",
+        {"card_id": 11, "checklist_id": 12, "item_id": 13, "checked": True},
+        {**ITEM, "checked": True},
+        body={"checked": True},
+    ),
+    "remove_checklist_item": Contract(
+        "DELETE",
+        "/cards/11/checklists/12/items/13",
+        "/card-checklist-items/remove-checklist-item",
+        {"card_id": 11, "checklist_id": 12, "item_id": 13},
+        {"id": 13},
+    ),
+    "list_task_blockers": Contract(
+        "GET",
+        "/cards/11/blockers",
+        "/card-blockers/retrieve-card-blockers-list",
+        {"card_id": 11},
+        [BLOCKER],
+        query={"limit": "100", "offset": "0"},
+    ),
+    "add_task_blocker": Contract(
+        "POST",
+        "/cards/11/blockers",
+        "/card-blockers/block-card",
+        {"card_id": 11, "reason": "Waiting"},
+        BLOCKER,
+        body={"reason": "Waiting"},
+    ),
+    "remove_task_blocker": Contract(
+        "DELETE",
+        "/cards/11/blockers/14",
+        "/card-blockers/delete-card-blockers",
+        {"card_id": 11, "blocker_id": 14},
+        {**BLOCKER, "released": True},
+    ),
     "list_spaces": Contract(
         "GET", "/spaces", "/spaces/retrieve-list-of-spaces", {}, [{"id": 1, "title": "Test"}]
     ),

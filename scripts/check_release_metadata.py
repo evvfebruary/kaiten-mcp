@@ -25,16 +25,16 @@ def _load_json(path: Path) -> dict[str, Any]:
     return value
 
 
-def _project_version() -> str:
-    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+def _project_version(root: Path = ROOT) -> str:
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     version = pyproject.get("project", {}).get("version")
     if not isinstance(version, str):
         raise ValueError("pyproject.toml project.version must be a string")
     return version
 
 
-def _registry_versions() -> tuple[str, str]:
-    manifest = _load_json(ROOT / "server.json")
+def _registry_versions(root: Path = ROOT) -> tuple[str, str]:
+    manifest = _load_json(root / "server.json")
     server_version = manifest.get("version")
     packages = manifest.get("packages")
     if not isinstance(server_version, str):
@@ -42,23 +42,28 @@ def _registry_versions() -> tuple[str, str]:
     if not isinstance(packages, list):
         raise ValueError("server.json packages must be an array")
 
-    pypi_packages = [
-        package
-        for package in packages
-        if isinstance(package, dict) and package.get("registryType") == "pypi"
-    ]
-    if len(pypi_packages) != 1:
-        raise ValueError("server.json must contain exactly one PyPI package")
-    package_version = pypi_packages[0].get("version")
+    if (
+        len(packages) != 1
+        or not isinstance(packages[0], dict)
+        or packages[0].get("registryType") != "pypi"
+    ):
+        raise ValueError("server.json must contain exactly one PyPI package and no other packages")
+    package = packages[0]
+    if package.get("identifier") != "kaiten-mcp":
+        raise ValueError("server.json PyPI package identifier must be kaiten-mcp")
+    transport = package.get("transport")
+    if not isinstance(transport, dict) or transport.get("type") != "stdio":
+        raise ValueError("server.json PyPI transport must be stdio")
+    package_version = package.get("version")
     if not isinstance(package_version, str):
         raise ValueError("server.json PyPI package version must be a string")
     return server_version, package_version
 
 
-def validate(tag: str | None = None) -> str:
+def validate(tag: str | None = None, *, root: Path = ROOT) -> str:
     """Return the validated release version."""
-    project_version = _project_version()
-    server_version, package_version = _registry_versions()
+    project_version = _project_version(root)
+    server_version, package_version = _registry_versions(root)
     versions = {
         "pyproject.toml": project_version,
         "server.json": server_version,

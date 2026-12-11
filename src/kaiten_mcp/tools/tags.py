@@ -11,11 +11,20 @@ from mcp.server.mcpserver.exceptions import ToolError
 from kaiten_mcp import api
 from kaiten_mcp.presentation import clamp_limit, paginated, summarize_tag
 from kaiten_mcp.tool_models import TagAdded, TagList, TagPage, TagRemoved
-from kaiten_mcp.tools._common import with_client
+from kaiten_mcp.tools._common import (
+    CREATE_ANNOTATIONS,
+    READ_ONLY_ANNOTATIONS,
+    REMOVE_ANNOTATIONS,
+    with_client,
+)
 
 
 def register(mcp: MCPServer) -> None:
-    @mcp.tool(name="list_tags", description="List company/space tags (paginated, compact).")
+    @mcp.tool(
+        name="list_tags",
+        description="List company/space tags (paginated, compact).",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
     async def list_tags(
         ctx: Context,
         query: str | None = None,
@@ -56,7 +65,11 @@ def register(mcp: MCPServer) -> None:
             ),
         )
 
-    @mcp.tool(name="get_task_tags", description="List tags attached to a task.")
+    @mcp.tool(
+        name="get_task_tags",
+        description="List tags attached to a task.",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
     async def get_task_tags(card_id: int, ctx: Context) -> TagList:
         async def _run(client: api.KaitenClient, settings: Any) -> dict[str, Any]:
             del settings
@@ -79,6 +92,7 @@ def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="add_tag_to_task",
         description="Attach a tag by name (Kaiten API uses name, not tag_id, for attach).",
+        annotations=CREATE_ANNOTATIONS,
     )
     async def add_tag_to_task(card_id: int, name: str, ctx: Context) -> TagAdded:
         if not name.strip():
@@ -103,6 +117,7 @@ def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="remove_tag_from_task",
         description="Remove a tag from a task by tag_id (Kaiten delete uses tag_id).",
+        annotations=REMOVE_ANNOTATIONS,
     )
     async def remove_tag_from_task(card_id: int, tag_id: int, ctx: Context) -> TagRemoved:
         async def _run(client: api.KaitenClient, settings: Any) -> dict[str, Any]:

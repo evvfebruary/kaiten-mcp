@@ -7,6 +7,7 @@ from typing import Any, cast
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import NonNegativeInt, PositiveInt
 
 from kaiten_mcp import api
 from kaiten_mcp.presentation import (
@@ -17,12 +18,20 @@ from kaiten_mcp.presentation import (
     summarize_card,
 )
 from kaiten_mcp.tool_models import MutationResult, TaskPage, TaskResult
-from kaiten_mcp.tools._common import with_client
+from kaiten_mcp.tools._common import (
+    CREATE_ANNOTATIONS,
+    MUTATE_DESTRUCTIVE_ANNOTATIONS,
+    READ_ONLY_ANNOTATIONS,
+    UPDATE_ANNOTATIONS,
+    with_client,
+)
 
 
 def register(mcp: MCPServer) -> None:
     @mcp.tool(
-        name="create_task", description="Create a Kaiten task/card. Requires title and board_id."
+        name="create_task",
+        description="Create a Kaiten task/card. Requires title and board_id.",
+        annotations=CREATE_ANNOTATIONS,
     )
     async def create_task(
         title: str,
@@ -68,20 +77,40 @@ def register(mcp: MCPServer) -> None:
         )
 
     @mcp.tool(
-        name="get_task", description="Get one task. Set include_description=true for body text."
+        name="get_task",
+        description=(
+            "Get one task. Set include_description=true for body "
+            "(page with description_offset and description_max_chars) or include_checklists=true."
+        ),
+        annotations=READ_ONLY_ANNOTATIONS,
     )
     async def get_task(
         card_id: int,
         ctx: Context,
         include_description: bool = False,
+        description_offset: NonNegativeInt = 0,
+        description_max_chars: PositiveInt | None = None,
+        include_checklists: bool = False,
     ) -> TaskResult:
+        fetch_description = (
+            include_description or description_offset > 0 or description_max_chars is not None
+        )
+
         async def _run(client: api.KaitenClient, settings: Any) -> dict[str, Any]:
             card = await api.cards.get_card(
                 client,
                 card_id,
-                include_description=include_description,
+                include_description=fetch_description,
+                include_checklists=include_checklists,
             )
-            return detail_card(card, include_description=include_description, settings=settings)
+            return detail_card(
+                card,
+                include_description=fetch_description,
+                description_offset=description_offset,
+                description_max_chars=description_max_chars,
+                include_checklists=include_checklists,
+                settings=settings,
+            )
 
         return cast(
             TaskResult,
@@ -89,7 +118,13 @@ def register(mcp: MCPServer) -> None:
                 ctx,
                 "get_task",
                 _run,
-                arguments={"card_id": card_id, "include_description": include_description},
+                arguments={
+                    "card_id": card_id,
+                    "include_description": fetch_description,
+                    "description_offset": description_offset,
+                    "description_max_chars": description_max_chars,
+                    "include_checklists": include_checklists,
+                },
                 input_items=1,
                 truncated_fn=lambda result: bool(result.get("description_truncated")),
             ),
@@ -98,6 +133,7 @@ def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="list_tasks",
         description="List tasks with filters. Default page 20 (max 100). Compact summaries only.",
+        annotations=READ_ONLY_ANNOTATIONS,
     )
     async def list_tasks(
         ctx: Context,
@@ -174,11 +210,10 @@ def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="update_task",
         description=(
-            "Update card fields via PATCH. "
-            "condition: 1=live, 2=archived, 3=deleted. "
-            "Workflow status (queued/in-progress/done) comes from the column — use move_task. "
-            "Responsible is set only on create_task."
+            "Update card fields via PATCH. condition: 1=live, 2=archived, 3=deleted. "
+            "Use move_task for columns; set_task_responsible for assignee."
         ),
+        annotations=MUTATE_DESTRUCTIVE_ANNOTATIONS,
     )
     async def update_task(
         card_id: int,
@@ -227,6 +262,7 @@ def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="move_task",
         description="Move a task via Kaiten card PATCH (board/column/lane/sort/prev_card_id).",
+        annotations=UPDATE_ANNOTATIONS,
     )
     async def move_task(
         card_id: int,

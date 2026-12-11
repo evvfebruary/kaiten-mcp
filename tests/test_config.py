@@ -112,3 +112,56 @@ def test_company_origin_without_api_marker(monkeypatch: pytest.MonkeyPatch) -> N
     get_settings.cache_clear()
     settings = get_settings()
     assert settings.company_origin == "https://kaiten.example.com/v1"
+
+
+def test_transport_security_allowlists(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KAITEN_ALLOWED_HOSTS", "mcp.example.com, localhost:*")
+    monkeypatch.setenv(
+        "KAITEN_ALLOWED_ORIGINS",
+        '["https://app.example.com", "http://localhost:*"]',
+    )
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.allowed_hosts == ["mcp.example.com", "localhost:*"]
+    assert settings.allowed_origins == ["https://app.example.com", "http://localhost:*"]
+    security = settings.build_transport_security()
+    assert security is not None
+    assert security.enable_dns_rebinding_protection is True
+    assert security.allowed_hosts == ["mcp.example.com", "localhost:*"]
+    assert security.allowed_origins == ["https://app.example.com", "http://localhost:*"]
+
+    monkeypatch.setenv("KAITEN_ALLOWED_HOSTS", "   ")
+    monkeypatch.delenv("KAITEN_ALLOWED_ORIGINS", raising=False)
+    get_settings.cache_clear()
+    empty_settings = get_settings()
+    assert empty_settings.allowed_hosts == []
+    assert empty_settings.build_transport_security() is None
+
+
+def test_invalid_transport_allowlist_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KAITEN_ALLOWED_HOSTS", "[123]")
+    get_settings.cache_clear()
+    with pytest.raises(ValidationError, match="array of strings"):
+        Settings()
+
+
+@pytest.mark.parametrize(
+    "hosts,origins",
+    [
+        ([], ["https://example.org"]),
+        (["https://example.org"], []),
+        (["*.example.org"], []),
+        (["mcp.example.org:70000"], []),
+        (["mcp.example.org"], ["app.example.org"]),
+        (["localhost:*"], ["http://localhost:*/path"]),
+        (["localhost:*"], ["https://user:password@example.org"]),
+    ],
+)
+def test_unusable_allowlists_fail_at_startup(hosts, origins):
+    with pytest.raises(ValidationError):
+        Settings(allowed_hosts=hosts, allowed_origins=origins)
+
+
+def test_ipv6_allowlist_from_environment(monkeypatch):
+    monkeypatch.setenv("KAITEN_ALLOWED_HOSTS", "[::1]:*,localhost:8000")
+    assert Settings().allowed_hosts == ["[::1]:*", "localhost:8000"]

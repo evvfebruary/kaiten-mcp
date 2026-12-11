@@ -11,13 +11,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from kaiten_mcp import api
 from kaiten_mcp.presentation import summarize_comment
 from kaiten_mcp.tool_models import CommentList, CommentResult
-from kaiten_mcp.tools._common import with_client
+from kaiten_mcp.tools._common import CREATE_ANNOTATIONS, READ_ONLY_ANNOTATIONS, with_client
 
 
 def register(mcp: MCPServer) -> None:
     @mcp.tool(
         name="add_comment",
         description="Add a comment to a task. Max useful body is truncated for context.",
+        annotations=CREATE_ANNOTATIONS,
     )
     async def add_comment(card_id: int, text: str, ctx: Context) -> CommentResult:
         if not text.strip():
@@ -40,7 +41,9 @@ def register(mcp: MCPServer) -> None:
         )
 
     @mcp.tool(
-        name="list_comments", description="List comments for a task with compact truncated bodies."
+        name="list_comments",
+        description="List comments for a task with compact truncated bodies.",
+        annotations=READ_ONLY_ANNOTATIONS,
     )
     async def list_comments(card_id: int, ctx: Context) -> CommentList:
         async def _run(client: api.KaitenClient, settings: Any) -> dict[str, Any]:

@@ -2,18 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.evvfebruary/kaiten-mcp",
   "title": "Kaiten",
-  "description": "Manage Kaiten spaces, boards, cards, comments, and tags with compact MCP responses.",
+  "description": "Manage Kaiten boards, cards, checklists, members, blockers, comments, and tags via MCP.",
+  "websiteUrl": "https://github.com/evvfebruary/kaiten-mcp",
   "repository": {
     "url": "https://github.com/evvfebruary/kaiten-mcp",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "kaiten-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

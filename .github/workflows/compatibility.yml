@@ -47,7 +47,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: uv sync --locked --group dev
-      - name: Check all tools on the dedicated board
+      - name: Check the dedicated board without membership writes
         run: |
           if [ -z "$KAITEN_BASE_URL" ]; then unset KAITEN_BASE_URL; fi
           uv run kaiten-mcp-check live

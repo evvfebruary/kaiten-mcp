@@ -69,6 +69,7 @@ def main(argv: list[str] | None = None) -> None:
             port=settings.port,
             stateless_http=True,
             streamable_http_path="/mcp",
+            transport_security=settings.build_transport_security(),
         )
 
 

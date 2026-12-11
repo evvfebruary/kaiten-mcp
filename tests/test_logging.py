@@ -59,4 +59,44 @@ def test_json_formatter_emits_structured_data() -> None:
     payload = json.loads(line)
     assert payload["message"] == "tool_success"
     assert payload["data"]["tool"] == "list_spaces"
-    assert token_fingerprint("abcd1234").endswith("1234")
+    assert "1234" not in token_fingerprint("abcd1234")
+
+
+async def test_default_logs_do_not_include_user_content_or_tokens(monkeypatch, capsys):
+    import respx
+    from mcp import Client
+
+    from kaiten_mcp.server import create_server
+
+    api_token = "mock-unique-Zx9Q"
+    monkeypatch.setenv("KAITEN_API_TOKEN", api_token)
+    configure_logging(level="INFO", fmt="json", force=True)
+    try:
+        base = "https://test-tenant.kaiten.ru/api/v1"
+        with respx.mock() as upstream:
+            upstream.get(base + "/cards").respond(200, json=[{"id": 1, "title": "private-title"}])
+            upstream.patch(base + "/cards/1").respond(400, json={"message": "private-description"})
+            upstream.post(base + "/cards/1/checklists/2/items").respond(
+                200, json={"id": 3, "text": "private-item"}
+            )
+            async with Client(create_server()) as client:
+                assert not (
+                    await client.call_tool("list_tasks", {"query": "private-query"})
+                ).is_error
+                assert (
+                    await client.call_tool(
+                        "update_task", {"card_id": 1, "description": "private-description"}
+                    )
+                ).is_error
+                assert not (
+                    await client.call_tool(
+                        "add_checklist_item",
+                        {"card_id": 1, "checklist_id": 2, "text": "private-item"},
+                    )
+                ).is_error
+        logs = capsys.readouterr().err
+        assert "tool_success" in logs and "tool_error" in logs
+        assert "private-" not in logs
+        assert api_token[-4:] not in logs
+    finally:
+        configure_logging(level="WARNING", force=True)
