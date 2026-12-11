@@ -27,6 +27,53 @@ class TagItem(TypedDict):
     archived: NotRequired[bool | None]
 
 
+class CardTypeItem(TypedDict):
+    id: int
+    name: str
+    letter: NotRequired[str | None]
+    color: NotRequired[int | None]
+    archived: NotRequired[bool | None]
+
+
+class UserItem(TypedDict):
+    id: int
+    full_name: str | None
+    username: NotRequired[str | None]
+    email: NotRequired[str | None]
+
+
+class MemberItem(UserItem):
+    type: NotRequired[int | None]
+
+
+class ChecklistItemResult(TypedDict):
+    id: int
+    text: str
+    checked: bool
+    sort_order: NotRequired[float | None]
+    due_date: NotRequired[str | None]
+    responsible_id: NotRequired[int | None]
+
+
+class ChecklistSummary(TypedDict):
+    id: int
+    name: str
+    items_total: int
+    items_checked: int
+    items: list[ChecklistItemResult]
+
+
+class BlockerItem(TypedDict):
+    id: int
+    card_id: NotRequired[int | None]
+    reason: NotRequired[str | None]
+    blocker_id: NotRequired[int | None]
+    blocker_card_id: NotRequired[int | None]
+    blocker_card_title: NotRequired[str | None]
+    released: NotRequired[bool | None]
+    created: NotRequired[str | None]
+
+
 class CommentResult(MetricsResult):
     id: int
     text: str | None
@@ -46,6 +93,7 @@ class TaskResult(MetricsResult, total=False):
     lane_id: int
     state: int
     condition: int
+    blocked: bool
     due_date: str
     owner_id: int
     board: str
@@ -63,6 +111,9 @@ class TaskResult(MetricsResult, total=False):
     description: str
     description_truncated: bool
     description_chars: int
+    description_offset: int
+    description_next_offset: int
+    checklists: list[ChecklistSummary]
 
 
 class ItemList[T](MetricsResult):
@@ -93,6 +144,81 @@ class MutationResult(MetricsResult):
     location: Location
 
 
+class BoardStructureResult(MetricsResult):
+    id: int
+    title: str
+    space_id: NotRequired[int | None]
+    default_card_type_id: NotRequired[int | None]
+    columns: list[NamedItem]
+    lanes: list[NamedItem]
+
+
+class UserResult(MetricsResult):
+    id: int
+    full_name: str | None
+    username: NotRequired[str | None]
+    email: NotRequired[str | None]
+
+
+class MemberAdded(MetricsResult):
+    card_id: int
+    member: MemberItem
+
+
+class ResponsibleSet(MetricsResult):
+    card_id: int
+    user_id: int
+    type: int
+
+
+class MemberRemoved(MetricsResult):
+    card_id: int
+    removed_user_id: int
+
+
+class ChecklistResult(MetricsResult):
+    id: int
+    card_id: int
+    name: str
+    items_total: int
+    items_checked: int
+    items: list[ChecklistItemResult]
+
+
+class ChecklistRemoved(MetricsResult):
+    card_id: int
+    removed_checklist_id: int
+
+
+class ChecklistItemMutation(MetricsResult):
+    card_id: int
+    checklist_id: int
+    item: ChecklistItemResult
+
+
+class ChecklistItemRemoved(MetricsResult):
+    card_id: int
+    checklist_id: int
+    removed_item_id: int
+
+
+class BlockerResult(MetricsResult):
+    id: int
+    card_id: NotRequired[int | None]
+    reason: NotRequired[str | None]
+    blocker_id: NotRequired[int | None]
+    blocker_card_id: NotRequired[int | None]
+    blocker_card_title: NotRequired[str | None]
+    released: NotRequired[bool | None]
+    created: NotRequired[str | None]
+
+
+class BlockerRemoved(MetricsResult):
+    card_id: int
+    removed_blocker_id: int
+    released: NotRequired[bool | None]
+
+
 class TagAdded(MetricsResult):
     card_id: int
     tag: TagItem
@@ -116,9 +242,25 @@ class CommentList(ItemList[CommentResult]):
     pass
 
 
+class MemberList(ItemList[MemberItem]):
+    pass
+
+
+class BlockerList(ItemList[BlockerItem]):
+    pass
+
+
 class TaskPage(Page[TaskResult]):
     pass
 
 
 class TagPage(Page[TagItem]):
+    pass
+
+
+class CardTypePage(Page[CardTypeItem]):
+    pass
+
+
+class UserPage(Page[UserItem]):
     pass

@@ -205,3 +205,79 @@ async def test_metrics_opt_in_does_not_embed_secrets(
     assert "_metrics" in result
     assert "test-kaiten-token" not in str(result["_metrics"])
     assert result["_metrics"]["tool"] == "list_spaces"
+
+
+@respx.mock
+async def test_description_pages_reconstruct_original_and_checklists_are_opt_in(
+    api_token, settings
+):
+    settings.max_description_chars = 4
+    body = "日本😊dEFghi"
+    card = {
+        "id": 5,
+        "title": "Detail",
+        "description": body,
+        "checklists": [
+            {
+                "id": 2,
+                "name": "Review",
+                "items": [
+                    {"id": 1, "checked": True, "text": "Test"},
+                    {"id": 2, "deleted": True},
+                ],
+            }
+        ],
+    }
+    respx.get("https://test-tenant.kaiten.ru/api/v1/cards/5").respond(200, json=card)
+    compact = await _call("get_task", {"card_id": 5})
+    assert "checklists" not in compact and "description" not in compact
+    first = await _call("get_task", {"card_id": 5, "include_description": True})
+    assert first["description"] == body[:4] and first["description_chars"] == len(body)
+    second = await _call(
+        "get_task",
+        {
+            "card_id": 5,
+            "description_offset": first["description_next_offset"],
+            "description_max_chars": 3,
+        },
+    )
+    last = await _call(
+        "get_task",
+        {
+            "card_id": 5,
+            "description_offset": second["description_next_offset"],
+            "include_checklists": True,
+        },
+    )
+    assert first["description"] + second["description"] + last["description"] == body
+    assert "description_next_offset" not in last
+    checklist = last["checklists"][0]
+    assert checklist["items_checked"] == checklist["items_total"] == 1
+    assert [item["id"] for item in checklist["items"]] == [1]
+    end = await _call("get_task", {"card_id": 5, "description_offset": len(body)})
+    assert end["description"] == "" and "description_next_offset" not in end
+
+
+@respx.mock
+async def test_partial_embedded_checklists_do_not_break_compact_reads(api_token):
+    card = {"id": 5, "title": "Short", "checklists": [{"id": 1, "items": [{"checked": True}]}]}
+    base = "https://test-tenant.kaiten.ru/api/v1/cards"
+    respx.get(base + "/5").respond(200, json=card)
+    respx.get(base).respond(200, json=[card])
+    compact = await _call("get_task", {"card_id": 5})
+    assert "checklists" not in compact
+    assert (await _call("list_tasks", {}))["items"][0]["id"] == 5
+
+
+@respx.mock
+async def test_blocker_pagination_and_empty_members(api_token, settings):
+    settings.max_page_size = 1
+    base = "https://test-tenant.kaiten.ru/api/v1/cards/11"
+    route = respx.get(base + "/blockers").mock(
+        side_effect=[httpx.Response(200, json=[{"id": 14}]), httpx.Response(200, json=[])]
+    )
+    respx.get(base + "/members").respond(200, json=[])
+    result = await _call("list_task_blockers", {"card_id": 11})
+    assert result["items"] == [{"id": 14}]
+    assert [c.request.url.params["offset"] for c in route.calls] == ["0", "1"]
+    assert (await _call("list_task_members", {"card_id": 11}))["items"] == []

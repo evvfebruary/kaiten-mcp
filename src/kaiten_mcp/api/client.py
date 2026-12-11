@@ -7,6 +7,7 @@ import logging
 import random
 import time
 from collections.abc import Mapping, Sequence
+from http.cookiejar import DefaultCookiePolicy
 from typing import Any
 
 import httpx
@@ -18,6 +19,27 @@ from kaiten_mcp.logging_utils import log_event, summarize_payload, token_fingerp
 logger = logging.getLogger("kaiten_mcp.api.client")
 
 
+def create_http_client(
+    settings: Settings,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient:
+    """Create a tokenless async HTTP client for sharing connections across requests."""
+    client = httpx.AsyncClient(
+        base_url=settings.api_root,
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
+        timeout=settings.request_timeout_seconds,
+        transport=transport,
+    )
+    # A pooled client serves multiple principals. Reject cookies at ingestion,
+    # before even a concurrent request can inherit a session.
+    client.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=()))
+    return client
+
+
 class KaitenClient:
     """Thin async client for the tenant-scoped Kaiten REST API."""
 
@@ -27,28 +49,26 @@ class KaitenClient:
         *,
         settings: Settings | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._settings = settings or get_settings()
         self._token = token
         self._token_fp = token_fingerprint(token)
         self._request_count = 0
-        self._client = httpx.AsyncClient(
-            base_url=self._settings.api_root,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
-            timeout=self._settings.request_timeout_seconds,
-            transport=transport,
-        )
+        if http_client is not None and transport is None:
+            self._client = http_client
+            self._owns_client = False
+        else:
+            self._client = create_http_client(self._settings, transport=transport)
+            self._owns_client = True
 
     @property
     def request_count(self) -> int:
         return self._request_count
 
     async def aclose(self) -> None:
-        await self._client.aclose()
+        if self._owns_client:
+            await self._client.aclose()
 
     async def __aenter__(self) -> KaitenClient:
         return self
@@ -68,13 +88,24 @@ class KaitenClient:
         # New integrations should send broken_api=false for stable integer IDs.
         query.setdefault("broken_api", "false")
 
+        request_headers = {
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
         safe_to_retry = method.upper() in {"GET", "HEAD", "OPTIONS"}
         attempt = 0
         while True:
             self._request_count += 1
             started = time.perf_counter()
             try:
-                response = await self._client.request(method, path, params=query, json=json)
+                response = await self._client.request(
+                    method,
+                    path,
+                    params=query,
+                    json=json,
+                    headers=request_headers,
+                )
             except httpx.TransportError as exc:
                 duration_ms = (time.perf_counter() - started) * 1000
                 log_event(
@@ -86,10 +117,10 @@ class KaitenClient:
                     attempt=attempt,
                     duration_ms=round(duration_ms, 2),
                     token_fp=self._token_fp,
-                    error=str(exc),
+                    error_type=type(exc).__name__,
                 )
                 if not safe_to_retry or attempt >= self._settings.max_retries:
-                    raise KaitenError(f"Kaiten transport error: {exc}") from exc
+                    raise KaitenError(f"Kaiten transport error: {type(exc).__name__}") from exc
                 await asyncio.sleep(self._backoff_seconds(attempt))
                 attempt += 1
                 continue
@@ -147,7 +178,7 @@ class KaitenClient:
                     attempt=attempt,
                     duration_ms=round(duration_ms, 2),
                     token_fp=self._token_fp,
-                    params=_safe_params(query),
+                    param_names=sorted(query),
                 )
                 raise map_http_error(response)
 
@@ -164,7 +195,7 @@ class KaitenClient:
                 "attempt": attempt,
                 "duration_ms": round(duration_ms, 2),
                 "token_fp": self._token_fp,
-                "params": _safe_params(query),
+                "param_names": sorted(query),
                 "response": summarize_payload(payload),
                 "response_bytes": len(response.content or b""),
             }
@@ -246,7 +277,3 @@ class KaitenClient:
         if error and error.reset_at is not None:
             return max(error.reset_at - time.time(), 0.25)
         return self._backoff_seconds(1)
-
-
-def _safe_params(params: Mapping[str, Any]) -> dict[str, Any]:
-    return {str(key): value for key, value in params.items() if str(key).lower() != "authorization"}

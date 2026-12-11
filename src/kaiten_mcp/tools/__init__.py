@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp.server import MCPServer
 
-from kaiten_mcp.tools import cards, comments, structure, tags
+from kaiten_mcp.tools import blockers, cards, checklists, comments, structure, tags, users
 
 
 def register_all(mcp: MCPServer) -> None:
@@ -12,3 +12,6 @@ def register_all(mcp: MCPServer) -> None:
     comments.register(mcp)
     tags.register(mcp)
     structure.register(mcp)
+    users.register(mcp)
+    checklists.register(mcp)
+    blockers.register(mcp)
