@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 import pytest
 import respx
 
-from kaiten_mcp.api.client import KaitenClient
+from kaiten_mcp.api.client import KaitenClient, create_http_client
 from kaiten_mcp.api.errors import (
     KaitenAuthError,
     KaitenNotFoundError,
@@ -154,3 +156,37 @@ async def test_malformed_page_is_not_silently_empty():
     async with KaitenClient("token") as client:
         with pytest.raises(KaitenError, match="Unexpected paginated"):
             await client.get_paginated("/cards")
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_shared_http_client_is_not_closed_and_isolates_tokens() -> None:
+    route = respx.get("https://test-tenant.kaiten.ru/api/v1/spaces").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    settings = get_settings()
+    async with create_http_client(settings) as shared:
+        assert "authorization" not in {key.lower() for key in shared.headers}
+        async with KaitenClient("user-a", settings=settings, http_client=shared) as client_a:
+            await client_a.get("/spaces")
+        assert not shared.is_closed
+        async with KaitenClient("user-b", settings=settings, http_client=shared) as client_b:
+            await client_b.get("/spaces")
+        assert not shared.is_closed
+    assert shared.is_closed
+    assert route.calls[0].request.headers["Authorization"] == "Bearer user-a"
+    assert route.calls[1].request.headers["Authorization"] == "Bearer user-b"
+
+
+async def test_shared_pool_never_replays_cookies(settings):
+    async def upstream(request):
+        assert request.headers["authorization"] == "Bearer " + request.url.path.split("/")[-1]
+        assert "cookie" not in request.headers
+        return httpx.Response(200, headers={"Set-Cookie": "session=private; Path=/"}, json=[])
+
+    async with create_http_client(settings, transport=httpx.MockTransport(upstream)) as pool:
+        a = KaitenClient("alice", http_client=pool)
+        b = KaitenClient("bob", http_client=pool)
+        await a.get("/alice")
+        await asyncio.gather(b.get("/bob"), a.get("/alice"))
+        assert not pool.cookies

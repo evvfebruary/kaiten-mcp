@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MCP_PUBLISHER_VERSION: "1.8.0"
-  MCP_PUBLISHER_LINUX_AMD64_SHA256: "1370446bbe74d562608e8005a6ccce02d146a661fbd78674e11cc70b9618d6cf"
+  MCP_PUBLISHER_VERSION: "1.8.26"
+  MCP_PUBLISHER_LINUX_AMD64_SHA256: "0236fbded8db89b856ac1497158895350e29343e57d6106647ee30cd570af2e6"
 
 jobs:
   lint:
@@ -120,3 +120,6 @@ jobs:
             --build-arg "REVISION=${GITHUB_SHA}" \
             --tag kaiten-mcp:ci \
             .
+
+      - name: Smoke test Docker image
+        run: docker run --rm kaiten-mcp:ci kaiten-mcp --help

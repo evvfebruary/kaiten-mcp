@@ -1,8 +1,180 @@
 [
   {
+    "name": "add_checklist_item",
+    "description": "Add an item to a task checklist.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "exclusiveMinimum": 0,
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 4096,
+          "title": "Text",
+          "type": "string"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "due_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due Date"
+        },
+        "responsible_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Responsible Id"
+        },
+        "sort_order": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort Order"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "text"
+      ],
+      "title": "add_checklist_itemArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "ChecklistItemResult": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "checked": {
+              "title": "Checked",
+              "type": "boolean"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due Date"
+            },
+            "responsible_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Responsible Id"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "checked"
+          ],
+          "title": "ChecklistItemResult",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "item": {
+          "$ref": "#/$defs/ChecklistItemResult"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "item"
+      ],
+      "title": "ChecklistItemMutation",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "add_comment",
     "description": "Add a comment to a task. Max useful body is truncated for context.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -17,8 +189,7 @@
         "card_id",
         "text"
       ],
-      "title": "add_commentArguments",
-      "type": "object"
+      "title": "add_commentArguments"
     },
     "outputSchema": {
       "properties": {
@@ -105,6 +276,7 @@
     "name": "add_tag_to_task",
     "description": "Attach a tag by name (Kaiten API uses name, not tag_id, for attach).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -119,8 +291,7 @@
         "card_id",
         "name"
       ],
-      "title": "add_tag_to_taskArguments",
-      "type": "object"
+      "title": "add_tag_to_taskArguments"
     },
     "outputSchema": {
       "$defs": {
@@ -194,9 +365,414 @@
     }
   },
   {
+    "name": "add_task_blocker",
+    "description": "Block a task by text reason and/or blocking card ID.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "blocker_card_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocker Card Id"
+        }
+      },
+      "required": [
+        "card_id"
+      ],
+      "title": "add_task_blockerArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "card_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Card Id"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "blocker_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blocker Id"
+        },
+        "blocker_card_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blocker Card Id"
+        },
+        "blocker_card_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blocker Card Title"
+        },
+        "released": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Released"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Created"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "BlockerResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "add_task_member",
+    "description": "Add a user as a member of a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "user_id": {
+          "exclusiveMinimum": 0,
+          "title": "User Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "user_id"
+      ],
+      "title": "add_task_memberArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "MemberItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "full_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Full Name"
+            },
+            "username": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Username"
+            },
+            "email": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Email"
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          "required": [
+            "id",
+            "full_name"
+          ],
+          "title": "MemberItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "member": {
+          "$ref": "#/$defs/MemberItem"
+        }
+      },
+      "required": [
+        "card_id",
+        "member"
+      ],
+      "title": "MemberAdded",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "create_checklist",
+    "description": "Create a checklist on a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 1024,
+          "title": "Name",
+          "type": "string"
+        },
+        "sort_order": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort Order"
+        }
+      },
+      "required": [
+        "card_id",
+        "name"
+      ],
+      "title": "create_checklistArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "ChecklistItemResult": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "checked": {
+              "title": "Checked",
+              "type": "boolean"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due Date"
+            },
+            "responsible_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Responsible Id"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "checked"
+          ],
+          "title": "ChecklistItemResult",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "items_total": {
+          "title": "Items Total",
+          "type": "integer"
+        },
+        "items_checked": {
+          "title": "Items Checked",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ChecklistItemResult"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "card_id",
+        "name",
+        "items_total",
+        "items_checked",
+        "items"
+      ],
+      "title": "ChecklistResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "create_task",
     "description": "Create a Kaiten task/card. Requires title and board_id.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "title": {
           "title": "Title",
@@ -319,8 +895,7 @@
         "title",
         "board_id"
       ],
-      "title": "create_taskArguments",
-      "type": "object"
+      "title": "create_taskArguments"
     },
     "outputSchema": {
       "$defs": {
@@ -426,9 +1001,381 @@
     }
   },
   {
-    "name": "get_task",
-    "description": "Get one task. Set include_description=true for body text.",
+    "name": "get_board_structure",
+    "description": "Get board metadata, columns, and lanes in one call.",
     "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "title": "Board Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "board_id"
+      ],
+      "title": "get_board_structureArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "NamedItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "space_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Space Id"
+            },
+            "board_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Board Id"
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "condition": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Condition"
+            },
+            "parent_column_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Column Id"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "title": "NamedItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Space Id"
+        },
+        "default_card_type_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default Card Type Id"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/NamedItem"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "lanes": {
+          "items": {
+            "$ref": "#/$defs/NamedItem"
+          },
+          "title": "Lanes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "columns",
+        "lanes"
+      ],
+      "title": "BoardStructureResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_checklist",
+    "description": "Get a task checklist and its active items.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "exclusiveMinimum": 0,
+          "title": "Checklist Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id"
+      ],
+      "title": "get_checklistArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "ChecklistItemResult": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "checked": {
+              "title": "Checked",
+              "type": "boolean"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due Date"
+            },
+            "responsible_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Responsible Id"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "checked"
+          ],
+          "title": "ChecklistItemResult",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "items_total": {
+          "title": "Items Total",
+          "type": "integer"
+        },
+        "items_checked": {
+          "title": "Items Checked",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ChecklistItemResult"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "card_id",
+        "name",
+        "items_total",
+        "items_checked",
+        "items"
+      ],
+      "title": "ChecklistResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_current_user",
+    "description": "Get the authenticated Kaiten user (id, full_name, username, email).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "title": "get_current_userArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "full_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Full Name"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Username"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Email"
+        }
+      },
+      "required": [
+        "id",
+        "full_name"
+      ],
+      "title": "UserResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_task",
+    "description": "Get one task. Set include_description=true for body (page with description_offset and description_max_chars) or include_checklists=true.",
+    "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -438,16 +1385,131 @@
           "default": false,
           "title": "Include Description",
           "type": "boolean"
+        },
+        "description_offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Description Offset",
+          "type": "integer"
+        },
+        "description_max_chars": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description Max Chars"
+        },
+        "include_checklists": {
+          "default": false,
+          "title": "Include Checklists",
+          "type": "boolean"
         }
       },
       "required": [
         "card_id"
       ],
-      "title": "get_taskArguments",
-      "type": "object"
+      "title": "get_taskArguments"
     },
     "outputSchema": {
       "$defs": {
+        "ChecklistItemResult": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "checked": {
+              "title": "Checked",
+              "type": "boolean"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due Date"
+            },
+            "responsible_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Responsible Id"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "checked"
+          ],
+          "title": "ChecklistItemResult",
+          "type": "object"
+        },
+        "ChecklistSummary": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "items_total": {
+              "title": "Items Total",
+              "type": "integer"
+            },
+            "items_checked": {
+              "title": "Items Checked",
+              "type": "integer"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/ChecklistItemResult"
+              },
+              "title": "Items",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "items_total",
+            "items_checked",
+            "items"
+          ],
+          "title": "ChecklistSummary",
+          "type": "object"
+        },
         "TagItem": {
           "properties": {
             "id": {
@@ -527,6 +1589,10 @@
           "title": "Condition",
           "type": "integer"
         },
+        "blocked": {
+          "title": "Blocked",
+          "type": "boolean"
+        },
         "due_date": {
           "title": "Due Date",
           "type": "string"
@@ -598,6 +1664,21 @@
         "description_chars": {
           "title": "Description Chars",
           "type": "integer"
+        },
+        "description_offset": {
+          "title": "Description Offset",
+          "type": "integer"
+        },
+        "description_next_offset": {
+          "title": "Description Next Offset",
+          "type": "integer"
+        },
+        "checklists": {
+          "items": {
+            "$ref": "#/$defs/ChecklistSummary"
+          },
+          "title": "Checklists",
+          "type": "array"
         }
       },
       "required": [
@@ -619,6 +1700,7 @@
     "name": "get_task_tags",
     "description": "List tags attached to a task.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -628,8 +1710,7 @@
       "required": [
         "card_id"
       ],
-      "title": "get_task_tagsArguments",
-      "type": "object"
+      "title": "get_task_tagsArguments"
     },
     "outputSchema": {
       "properties": {
@@ -670,6 +1751,7 @@
     "name": "list_boards",
     "description": "List boards in a space (id, title, space_id).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "space_id": {
           "title": "Space Id",
@@ -679,8 +1761,7 @@
       "required": [
         "space_id"
       ],
-      "title": "list_boardsArguments",
-      "type": "object"
+      "title": "list_boardsArguments"
     },
     "outputSchema": {
       "properties": {
@@ -726,9 +1807,98 @@
     }
   },
   {
+    "name": "list_card_types",
+    "description": "List available card types (id, name, letter, color).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit"
+        }
+      },
+      "title": "list_card_typesArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "items": {
+          "items": {},
+          "title": "Items",
+          "type": "array"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "offset": {
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "title": "Limit",
+          "type": "integer"
+        },
+        "has_more": {
+          "title": "Has More",
+          "type": "boolean"
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Offset"
+        }
+      },
+      "required": [
+        "items",
+        "count",
+        "offset",
+        "limit",
+        "has_more",
+        "next_offset"
+      ],
+      "title": "CardTypePage",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "list_columns",
     "description": "List columns on a board (id, title, type, order).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "board_id": {
           "title": "Board Id",
@@ -738,8 +1908,7 @@
       "required": [
         "board_id"
       ],
-      "title": "list_columnsArguments",
-      "type": "object"
+      "title": "list_columnsArguments"
     },
     "outputSchema": {
       "properties": {
@@ -788,6 +1957,7 @@
     "name": "list_comments",
     "description": "List comments for a task with compact truncated bodies.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -797,8 +1967,7 @@
       "required": [
         "card_id"
       ],
-      "title": "list_commentsArguments",
-      "type": "object"
+      "title": "list_commentsArguments"
     },
     "outputSchema": {
       "properties": {
@@ -839,6 +2008,7 @@
     "name": "list_lanes",
     "description": "List lanes on a board (id, title, order).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "board_id": {
           "title": "Board Id",
@@ -848,8 +2018,7 @@
       "required": [
         "board_id"
       ],
-      "title": "list_lanesArguments",
-      "type": "object"
+      "title": "list_lanesArguments"
     },
     "outputSchema": {
       "properties": {
@@ -898,9 +2067,9 @@
     "name": "list_spaces",
     "description": "List spaces (id, title) for discovering board targets.",
     "inputSchema": {
+      "type": "object",
       "properties": {},
-      "title": "list_spacesArguments",
-      "type": "object"
+      "title": "list_spacesArguments"
     },
     "outputSchema": {
       "properties": {
@@ -949,6 +2118,7 @@
     "name": "list_tags",
     "description": "List company/space tags (paginated, compact).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "query": {
           "anyOf": [
@@ -992,8 +2162,7 @@
           "title": "Limit"
         }
       },
-      "title": "list_tagsArguments",
-      "type": "object"
+      "title": "list_tagsArguments"
     },
     "outputSchema": {
       "properties": {
@@ -1058,9 +2227,114 @@
     }
   },
   {
+    "name": "list_task_blockers",
+    "description": "List blockers recorded on a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id"
+      ],
+      "title": "list_task_blockersArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "items": {
+          "items": {},
+          "title": "Items",
+          "type": "array"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "count"
+      ],
+      "title": "BlockerList",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_task_members",
+    "description": "List members and responsible user assigned to a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id"
+      ],
+      "title": "list_task_membersArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "items": {
+          "items": {},
+          "title": "Items",
+          "type": "array"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "count"
+      ],
+      "title": "MemberList",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "list_tasks",
     "description": "List tasks with filters. Default page 20 (max 100). Compact summaries only.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "query": {
           "anyOf": [
@@ -1200,8 +2474,7 @@
           "title": "Limit"
         }
       },
-      "title": "list_tasksArguments",
-      "type": "object"
+      "title": "list_tasksArguments"
     },
     "outputSchema": {
       "properties": {
@@ -1266,9 +2539,135 @@
     }
   },
   {
+    "name": "list_users",
+    "description": "List Kaiten users by query or comma-separated IDs (paginated, compact).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "ids": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]*(,[1-9][0-9]*)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ids"
+        },
+        "include_inactive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Include Inactive"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit"
+        }
+      },
+      "title": "list_usersArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "items": {
+          "items": {},
+          "title": "Items",
+          "type": "array"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "offset": {
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "title": "Limit",
+          "type": "integer"
+        },
+        "has_more": {
+          "title": "Has More",
+          "type": "boolean"
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Offset"
+        }
+      },
+      "required": [
+        "items",
+        "count",
+        "offset",
+        "limit",
+        "has_more",
+        "next_offset"
+      ],
+      "title": "UserPage",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "move_task",
     "description": "Move a task via Kaiten card PATCH (board/column/lane/sort/prev_card_id).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -1338,8 +2737,7 @@
       "required": [
         "card_id"
       ],
-      "title": "move_taskArguments",
-      "type": "object"
+      "title": "move_taskArguments"
     },
     "outputSchema": {
       "$defs": {
@@ -1439,8 +2837,125 @@
     },
     "annotations": {
       "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "remove_checklist",
+    "description": "Delete a checklist from a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "exclusiveMinimum": 0,
+          "title": "Checklist Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id"
+      ],
+      "title": "remove_checklistArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "removed_checklist_id": {
+          "title": "Removed Checklist Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "removed_checklist_id"
+      ],
+      "title": "ChecklistRemoved",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "remove_checklist_item",
+    "description": "Delete an item from a task checklist.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "exclusiveMinimum": 0,
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "item_id": {
+          "exclusiveMinimum": 0,
+          "title": "Item Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "item_id"
+      ],
+      "title": "remove_checklist_itemArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "removed_item_id": {
+          "title": "Removed Item Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "removed_item_id"
+      ],
+      "title": "ChecklistItemRemoved",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
       "openWorldHint": true
     }
   },
@@ -1448,6 +2963,7 @@
     "name": "remove_tag_from_task",
     "description": "Remove a tag from a task by tag_id (Kaiten delete uses tag_id).",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -1462,8 +2978,7 @@
         "card_id",
         "tag_id"
       ],
-      "title": "remove_tag_from_taskArguments",
-      "type": "object"
+      "title": "remove_tag_from_taskArguments"
     },
     "outputSchema": {
       "properties": {
@@ -1496,9 +3011,369 @@
     }
   },
   {
-    "name": "update_task",
-    "description": "Update card fields via PATCH. condition: 1=live, 2=archived, 3=deleted. Workflow status (queued/in-progress/done) comes from the column \u2014 use move_task. Responsible is set only on create_task.",
+    "name": "remove_task_blocker",
+    "description": "Release/remove a blocker from a task.",
     "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "blocker_id": {
+          "exclusiveMinimum": 0,
+          "title": "Blocker Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "blocker_id"
+      ],
+      "title": "remove_task_blockerArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "removed_blocker_id": {
+          "title": "Removed Blocker Id",
+          "type": "integer"
+        },
+        "released": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Released"
+        }
+      },
+      "required": [
+        "card_id",
+        "removed_blocker_id"
+      ],
+      "title": "BlockerRemoved",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "remove_task_member",
+    "description": "Remove a member or responsible user from a task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "user_id": {
+          "exclusiveMinimum": 0,
+          "title": "User Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "user_id"
+      ],
+      "title": "remove_task_memberArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "removed_user_id": {
+          "title": "Removed User Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "removed_user_id"
+      ],
+      "title": "MemberRemoved",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "set_task_responsible",
+    "description": "Set the responsible user, adding them as a member if needed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "user_id": {
+          "exclusiveMinimum": 0,
+          "title": "User Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "user_id"
+      ],
+      "title": "set_task_responsibleArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "user_id": {
+          "title": "User Id",
+          "type": "integer"
+        },
+        "type": {
+          "title": "Type",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "card_id",
+        "user_id",
+        "type"
+      ],
+      "title": "ResponsibleSet",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "update_checklist_item",
+    "description": "Update or check/uncheck an item in a task checklist.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "exclusiveMinimum": 0,
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "exclusiveMinimum": 0,
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "item_id": {
+          "exclusiveMinimum": 0,
+          "title": "Item Id",
+          "type": "integer"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "due_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due Date"
+        },
+        "responsible_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Responsible Id"
+        },
+        "sort_order": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort Order"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "item_id"
+      ],
+      "title": "update_checklist_itemArguments"
+    },
+    "outputSchema": {
+      "$defs": {
+        "ChecklistItemResult": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "checked": {
+              "title": "Checked",
+              "type": "boolean"
+            },
+            "sort_order": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Order"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due Date"
+            },
+            "responsible_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Responsible Id"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "checked"
+          ],
+          "title": "ChecklistItemResult",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "_metrics": {
+          "additionalProperties": true,
+          "title": "Metrics",
+          "type": "object"
+        },
+        "card_id": {
+          "title": "Card Id",
+          "type": "integer"
+        },
+        "checklist_id": {
+          "title": "Checklist Id",
+          "type": "integer"
+        },
+        "item": {
+          "$ref": "#/$defs/ChecklistItemResult"
+        }
+      },
+      "required": [
+        "card_id",
+        "checklist_id",
+        "item"
+      ],
+      "title": "ChecklistItemMutation",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "update_task",
+    "description": "Update card fields via PATCH. condition: 1=live, 2=archived, 3=deleted. Use move_task for columns; set_task_responsible for assignee.",
+    "inputSchema": {
+      "type": "object",
       "properties": {
         "card_id": {
           "title": "Card Id",
@@ -1605,8 +3480,7 @@
       "required": [
         "card_id"
       ],
-      "title": "update_taskArguments",
-      "type": "object"
+      "title": "update_taskArguments"
     },
     "outputSchema": {
       "$defs": {
